@@ -19,8 +19,8 @@
 * **Ordent Enterprise** *(Proprietary — Hardware-Native Graph & Phase Engine)*  
   A proprietary network synchronization and dynamic topology core engineered for mission-critical, high-density production workloads requiring deterministic scaling and low-jitter execution under strict latency budgets.  
   *(Private evaluation available on request.)*
-* **Ordui** *(Private Architecture — Non-Widget, Pure-CPU Single-DAG GUI Core)*  
-  A clean-slate CPU GUI architecture built on `ordex`, `ordag`, `arsort`, and `zan-sort` that replaces DOM/Widget trees, VDOM, Dirty Rects, and `Rc<RefCell<T>>` / runtime locks with non-privileged orthogonal primitives and pure `macro_rules!` static planning. Unifies input streams, arbitrary user computation, hierarchy-independent layout constraints, and multiple windows/surfaces into a single statically alias-proven execution graph—enabling cross-surface, zero-lock reactivity and frame-atomic software rendering with **zero GPU, zero WebView, zero fixed FPS cap (0% CPU idle wait), and zero per-frame allocations in steady state**.  
+  * **Ordui** *(Private Architecture — Non-Widget, Pure-CPU Single-DAG GUI Core)*  
+  A clean-slate CPU GUI architecture built on `ordex` and `ordag` that replaces DOM/Widget trees, VDOM, Dirty Rects, and `Rc<RefCell<T>>` / runtime locks with non-privileged orthogonal primitives and pure `macro_rules!` static planning. Unifies input streams, arbitrary user computation, hierarchy-independent layout constraints, and multiple windows/surfaces into a single statically alias-proven execution graph—enabling cross-surface, zero-lock reactivity and frame-atomic software rendering with **zero GPU, zero WebView, zero fixed FPS cap (0% CPU idle wait), and zero per-frame allocations in steady state**.  
   *(Demo video publishing soon — private walkthrough available on request.)*
 
 ---
