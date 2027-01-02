@@ -104,17 +104,18 @@ While conventional sorting relies on comparison branches that stall modern pipel
 * **Benchmarks (Random `u64`, Sweet Spot):** **4.67 µs** (`N = 1,000`), **9.33 µs** (`N = 2,000`), **22.16 µs** (`N = 5,000`) — **1.30x–1.57x** faster than `std::sort_unstable` (`ipnsort`) and **1.26x–1.45x** faster than `voracious_radix_sort`.
 
 ### [**Zan-sort**](https://github.com/rhetro/zan-sort) — Hardware-Oriented O(N) Sorting Engine
-A structural sorting engine that abandons comparison-based evaluation entirely, treating ordering strictly as a hardware memory bandwidth saturation problem.
 
-Most sorting implementations are limited by their misalignment with modern CPU memory hierarchies. `zan-sort` abandons the `Ord` trait, reducing the ordering rule to a single absolute `u64` key (`SortKey`) while supporting arbitrary `!Copy` / `Drop` types. It achieves near-linear scaling through a hardware-adaptive pipeline:
+A structural sorting engine that abandons `std::cmp::Ord` entirely, treating ordering as a hardware cache-line utilization and DRAM bandwidth saturation problem.
 
-* **Single-Pass Disjoint Routing:** For DRAM-bound datasets, dynamic precision scaling and global prefix-sum offsets assign disjoint write regions to threads—enabling lock-free parallel scatter writes with no atomics or shared mutable state.
-* **Cache-Hierarchy Alignment:** Transitions across register-level insertion (`N <= 16`), L1-optimized comparison fallback, and L2-bound Structure of Arrays (SoA) bucketing with bitmap collision resolution.
-* **Benchmarks (Criterion):**
-  * **100M `u32` (Multi-thread):** **387.85 ms** (**1.70x** vs `rayon::par_sort_unstable` 660.00 ms; **1.97x** vs `parallel_radix_sort` 763.91 ms)
-  * **100M `u32` (Single-thread):** **1.10 s** (**1.64x** vs `std::sort_unstable` 1.80 s; beats 4-pass `u32` Radix Sort 1.20 s)
-  * **33.18M `RgbaPixel` (8K, 132 MB):** **96.73 ms** multi-thread (**2.04x** vs Rayon) / **165.24 ms** single-thread (**1.97x** vs `std`)
-  * **Skew & Redundancy Robustness (5M `u32`, 1 Core):** `59.62 ms` uniform → **17.36 ms** massive redundant / **35.30 ms** 90% identical key
+Most sorting implementations are limited by their misalignment with CPU hardware behavior. `zan-sort` reduces ordering to a single deterministic `u64` projection (`SortKey`) for arbitrary `!Copy` / `Drop` types across two explicit execution contracts—deterministic single-threaded (`zan_sort` / `zan_sort_into`, WASM & `!Send`-safe) and explicit multi-threaded (`zan_sort_par` / `zan_sort_par_into`)—with zero synchronization primitives (no `Mutex`, `Condvar`, `Barrier`, or atomics):
+
+* **Single-Pass Disjoint Routing (`N > 16,384`):** Projects keys at full 64-bit precision (`u64` wide multiply, collapsing to exact 1:1 `Unit` coordinates on narrow spans) across dynamically scaled buckets (`16..=16,384` or `range + 1`). Global prefix-sum offsets, `size_of::<T>()`-scaled cache-line Write-Combining buffers, and static element-balanced bucket ranges drive lock-free `std::thread::scope` scatter writes—while `*_into` APIs release the source allocation post-scatter to skip the final write-back pass.
+* **Cache-Hierarchy Alignment & `pure` Mode:** Transitions across register-level insertion (`N <= 16`), L1 fallback (`16 < N <= 512`), and L2-bound 64-byte-aligned 16-slot Structure of Arrays (SoA) local bucketing (`512 < N <= 16,384`) across three key-density regimes with branchless bitmap collision resolution (`trailing_zeros()`), loop-free sorting networks (`len <= 4`), and AOT `Workspace<T>` reuse (`--features pure` disables all `std` comparison fallbacks for `N > 16`).
+* **Benchmarks (Criterion — Default / `--features pure`):**
+  * **100M `u32` (Multi-thread, `zan_sort_par`):** **434.75 ms** (**1.78x** vs `rayon::par_sort_unstable` 775.11 ms; **1.94x** vs `parallel_radix_sort` 845.18 ms) · `pure`: **372.37 ms** (**1.82x** vs Rayon 676.87 ms; **2.15x** vs Parallel Radix 801.22 ms)
+  * **Single-Thread `u32` (`zan_sort`):** **6.91–69.95 µs** at `N = 1k..10k` L2 SoA (**1.21x–1.46x** vs `std`; `pure`: **6.29–60.36 µs**, **1.22x–1.51x**) · **57.61 ms** at `5M` (**1.39x** vs `std` 80.35 ms, **1.18x** vs 4-pass `u32` Radix 67.85 ms; `pure`: **53.01 ms**) · **1.45 s** at `100M` (**1.45x** vs `std` 2.10 s)
+  * **33.18M `RgbaPixel` (8K, 132 MB, `*_into`):** **105.55 ms** multi-thread (**2.02x** vs Rayon 213.12 ms) / **182.55 ms** single-thread (**2.11x** vs `std` 386.09 ms) · `pure`: **84.94 ms** (**2.29x** vs Rayon 194.43 ms) / **172.09 ms** (**1.84x** vs `std` 317.48 ms)
+  * **Skew & Redundancy Robustness (5M `u32`, 1 Core):** `55.94 ms` uniform → **18.97 ms** massive redundant / **39.60 ms** 90% identical key (`pure`: `54.35 ms` → **14.81 ms** / `94.21 ms`)
 
 ### [**Ordex**](https://github.com/rhetro/ordex) — Deterministic Aliasing & Generational Arena
 A memory model that makes Rust's "impossible" case—simultaneous mutable aliasing to multiple elements—deterministic with near-zero overhead relative to physical memory access, verified under Miri (Stacked Borrows & Tree Borrows).
